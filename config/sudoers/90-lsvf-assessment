@@ -1,0 +1,3 @@
+# LSVF read-only security assessment permissions
+lsvf ALL=(root) NOPASSWD: /usr/sbin/sshd -T
+lsvf ALL=(root) NOPASSWD: /usr/local/libexec/lsvf/check_empty_passwords.sh ""

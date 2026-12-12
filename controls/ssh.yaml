@@ -42,4 +42,3 @@ controls:
         END {if (!found) exit 1}'
       operator: less_equal
       expected: "4"
-

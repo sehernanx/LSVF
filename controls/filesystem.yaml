@@ -8,3 +8,23 @@ controls:
       command: "stat -c '%a %U %G' /etc/passwd"
       operator: equals
       expected: "644 root root"
+
+  - id: LSVF-007
+    name: Ensure secure permissions on /etc/shadow
+    category: filesystem
+    severity: high
+    description: Restrict access to the shadow password file.
+    assessment:
+      command: "stat -c '%a %U %G' /etc/shadow"
+      operator: regex
+      expected: '^(640|600|440|400|40|0) root (shadow|root)$'
+
+  - id: LSVF-008
+    name: Ensure permissions on /etc/group
+    category: filesystem
+    severity: medium
+    description: Verify group file ownership and permissions.
+    assessment:
+      command: "stat -c '%a %U %G' /etc/group"
+      operator: equals
+      expected: "644 root root"

@@ -1,0 +1,46 @@
+
+controls:
+  - id: LSVF-004
+    name: Ensure minimum password quality policy
+    category: authentication
+    severity: high
+    description: Require a PAM password quality policy with a minimum length of 14 characters.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_password_quality.sh"
+      operator: equals
+      expected: "COMPLIANT"
+      
+  - id: LSVF-005
+    name: Ensure password expiration policy
+    category: authentication
+    severity: medium
+    description: Set default maximum password age to 365 days.
+    assessment:
+      command: >-
+        awk '$1 == "PASS_MAX_DAYS" {value=$2; found=1}
+        END {if (!found) exit 1; print value}'
+        /etc/login.defs
+      operator: regex
+      expected: '^([1-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-5])$'
+
+  - id: LSVF-009
+    name: Ensure root is the only UID zero account
+    category: authentication
+    severity: high
+    description: Detect additional local accounts with UID zero.
+    assessment:
+      command: >-
+        awk -F: '$3 == 0 {print $1}' /etc/passwd
+      operator: equals
+      expected: "root"
+
+  - id: LSVF-010
+    name: Ensure no accounts have empty passwords
+    category: authentication
+    severity: high
+    description: Detect local accounts with empty password fields.
+    assessment:
+      command: "sudo -n /usr/local/libexec/lsvf/check_empty_passwords.sh"
+      operator: equals
+      expected: "0"
+
