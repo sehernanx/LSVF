@@ -1,0 +1,45 @@
+
+controls:
+
+  - id: LSVF-001
+    name: Disable SSH root login
+    category: ssh
+    severity: high
+    description: Prevent direct SSH authentication as root.
+    assessment:
+      command: >-
+        config=$(sudo -n /usr/sbin/sshd -T) &&
+        printf '%s\n' "$config" |
+        awk '$1 == "permitrootlogin" {print $2; found=1}
+        END {if (!found) exit 1}'
+      operator: equals
+      expected: "no"
+
+  - id: LSVF-002
+    name: Disable SSH password authentication
+    category: ssh
+    severity: high
+    description: Prevent SSH authentication using passwords.
+    assessment:
+      command: >-
+        config=$(sudo -n /usr/sbin/sshd -T) &&
+        printf '%s\n' "$config" |
+        awk '$1 == "passwordauthentication" {print $2; found=1}
+        END {if (!found) exit 1}'
+      operator: equals
+      expected: "no"
+
+  - id: LSVF-003
+    name: Limit SSH authentication attempts
+    category: ssh
+    severity: medium
+    description: Limit SSH authentication attempts to four per connection.
+    assessment:
+      command: >-
+        config=$(sudo -n /usr/sbin/sshd -T) &&
+        printf '%s\n' "$config" |
+        awk '$1 == "maxauthtries" {print $2; found=1}
+        END {if (!found) exit 1}'
+      operator: less_equal
+      expected: "4"
+

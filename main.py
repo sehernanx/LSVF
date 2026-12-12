@@ -115,7 +115,8 @@ def main():
 
     assess.add_argument(
         "--controls",
-        default="controls/system.yaml"
+        default="controls/",
+        help="YAML catalog file or directory"
     )
 
     args = parser.parse_args()

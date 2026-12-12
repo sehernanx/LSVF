@@ -142,6 +142,58 @@ class AssessmentEngine:
 
 
     @staticmethod
+    def load_catalog(path):
+
+        catalog_path = Path(path)
+
+        if catalog_path.is_file():
+            return AssessmentEngine.load_controls(
+                catalog_path
+            )
+
+        if not catalog_path.is_dir():
+            raise FileNotFoundError(
+                f"Catalog not found: {path}"
+            )
+
+        files = sorted(
+            list(catalog_path.glob("*.yaml"))
+            + list(catalog_path.glob("*.yml"))
+        )
+
+        if not files:
+            raise ValueError(
+                f"No YAML catalogs found: {path}"
+            )
+
+        controls = []
+        control_ids = set()
+
+        for filepath in files:
+
+            catalog = AssessmentEngine.load_controls(
+                filepath
+            )
+
+            for control in catalog:
+
+                control_id = control["id"]
+
+                if control_id in control_ids:
+                    raise ValueError(
+                        f"Duplicate control ID: {control_id}"
+                    )
+
+                control_ids.add(control_id)
+                controls.append(control)
+
+        return sorted(
+            controls,
+            key=lambda control: control["id"]
+        )
+
+
+    @staticmethod
     def compare(actual, expected, operator):
 
         actual = str(actual).strip()
@@ -173,6 +225,7 @@ class AssessmentEngine:
         raise ValueError(
             f"Unsupported operator: {operator}"
         )
+
 
     def evaluate(self, control):
 
@@ -222,10 +275,10 @@ class AssessmentEngine:
 
         return result
 
+
     def evaluate_all(self, controls):
 
         return [
             self.evaluate(control)
             for control in controls
         ]
-

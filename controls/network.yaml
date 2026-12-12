@@ -1,0 +1,10 @@
+controls:
+  - id: LSVF-018
+    name: Ensure IP forwarding is disabled
+    category: network
+    severity: medium
+    description: Disable IPv4 forwarding on non-router systems.
+    assessment:
+      command: "sysctl -n net.ipv4.ip_forward"
+      operator: equals
+      expected: "0"

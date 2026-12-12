@@ -1,0 +1,10 @@
+controls:
+  - id: LSVF-006
+    name: Ensure permissions on /etc/passwd
+    category: filesystem
+    severity: high
+    description: Verify ownership and permissions.
+    assessment:
+      command: "stat -c '%a %U %G' /etc/passwd"
+      operator: equals
+      expected: "644 root root"

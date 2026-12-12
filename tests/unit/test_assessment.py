@@ -173,3 +173,77 @@ def test_duplicate_control_ids(tmp_path, control):
 
     with pytest.raises(ValueError):
         AssessmentEngine.load_controls(filepath)
+
+
+def test_load_catalog_file():
+
+    controls = AssessmentEngine.load_catalog(
+        "tests/fixtures/assessment_test.yaml"
+    )
+
+    assert len(controls) == 3
+
+
+def test_load_catalog_directory(tmp_path, control):
+
+    first = {
+        **control,
+        "id": "TEST-001"
+    }
+
+    second = {
+        **control,
+        "id": "TEST-002"
+    }
+
+    (tmp_path / "a.yaml").write_text(
+        yaml.safe_dump({"controls": [first]}),
+        encoding="utf-8"
+    )
+
+    (tmp_path / "b.yaml").write_text(
+        yaml.safe_dump({"controls": [second]}),
+        encoding="utf-8"
+    )
+
+    controls = AssessmentEngine.load_catalog(
+        tmp_path
+    )
+
+    assert len(controls) == 2
+
+    assert [c["id"] for c in controls] == [
+        "TEST-001",
+        "TEST-002"
+    ]
+
+
+def test_duplicate_ids_across_catalogs(
+    tmp_path, control
+):
+
+    for filename in ("a.yaml", "b.yaml"):
+
+        (tmp_path / filename).write_text(
+            yaml.safe_dump({
+                "controls": [control]
+            }),
+            encoding="utf-8"
+        )
+
+    with pytest.raises(ValueError):
+        AssessmentEngine.load_catalog(tmp_path)
+
+
+def test_empty_catalog_directory(tmp_path):
+
+    with pytest.raises(ValueError):
+        AssessmentEngine.load_catalog(tmp_path)
+
+
+def test_catalog_not_found(tmp_path):
+
+    with pytest.raises(FileNotFoundError):
+        AssessmentEngine.load_catalog(
+            tmp_path / "missing"
+        )

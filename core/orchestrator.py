@@ -26,7 +26,7 @@ class Orchestrator:
     ):
         target = self.inventory["targets"][target_name]
 
-        controls = AssessmentEngine.load_controls(
+        controls = AssessmentEngine.load_catalog(
             controls_path
         )
 
