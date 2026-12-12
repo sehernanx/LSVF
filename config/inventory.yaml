@@ -1,0 +1,8 @@
+targets:
+  target:
+    hostname: 192.168.56.20
+    port: 22
+    username: lsvf
+    timeout: 10
+    command_timeout: 30
+    description: Ubuntu Server Security Test Environment
