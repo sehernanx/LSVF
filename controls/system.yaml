@@ -1,0 +1,30 @@
+controls:
+  - id: LSVF-017
+    name: Ensure ASLR is enabled
+    category: system
+    severity: medium
+    description: Ensure full address space layout randomization.
+    assessment:
+      command: "sysctl -n kernel.randomize_va_space"
+      operator: equals
+      expected: "2"
+
+  - id: LSVF-018
+    name: Ensure IP forwarding is disabled
+    category: network
+    severity: medium
+    description: Disable IPv4 forwarding on non-router systems.
+    assessment:
+      command: "sysctl -n net.ipv4.ip_forward"
+      operator: equals
+      expected: "0"
+
+  - id: LSVF-006
+    name: Ensure permissions on /etc/passwd
+    category: filesystem
+    severity: high
+    description: Verify ownership and permissions.
+    assessment:
+      command: "stat -c '%a %U %G' /etc/passwd"
+      operator: equals
+      expected: "644 root root"

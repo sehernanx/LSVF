@@ -1,56 +1,145 @@
-import yaml
 
-from core.connection import SSHConnection
-from core.executor import RemoteExecutor
+import argparse
+
+from rich.console import Console
+from rich.table import Table
+
+from core.orchestrator import Orchestrator
+
+
+console = Console()
+
+
+def show_results(results):
+
+    table = Table(
+        title="LSVF Security Assessment"
+    )
+
+    table.add_column("Control ID")
+    table.add_column("Control")
+    table.add_column("Severity")
+    table.add_column("Expected")
+    table.add_column("Actual")
+    table.add_column("Status")
+
+    colors = {
+        "PASS": "green",
+        "FAIL": "red",
+        "ERROR": "yellow"
+    }
+
+    for result in results:
+
+        table.add_row(
+            result.control_id,
+            result.name,
+            result.severity,
+            result.expected,
+            result.actual,
+            f"[{colors[result.status]}]"
+            f"{result.status}[/]"
+        )
+
+    console.print(table)
+
+    total = len(results)
+
+    passed = sum(
+        r.status == "PASS" for r in results
+    )
+
+    failed = sum(
+        r.status == "FAIL" for r in results
+    )
+
+    errors = sum(
+        r.status == "ERROR" for r in results
+    )
+
+    evaluated = passed + failed
+
+    compliance = (
+        passed / evaluated * 100
+        if evaluated else None
+    )
+
+    console.print(f"Total controls: {total}")
+    console.print(f"[green]Passed: {passed}[/]")
+    console.print(f"[red]Failed: {failed}[/]")
+    console.print(f"[yellow]Errors: {errors}[/]")
+
+    if compliance is None:
+        console.print("Compliance: N/A")
+    else:
+        console.print(
+            f"Compliance: {compliance:.2f}%"
+        )
+
+    for result in results:
+        if result.status == "ERROR":
+            console.print(
+                f"{result.control_id}: {result.error}",
+                markup=False
+            )
 
 
 def main():
 
-    with open("config/inventory.yaml") as file:
-        inventory = yaml.safe_load(file)
+    parser = argparse.ArgumentParser(
+        description="Linux Security Validation Framework"
+    )
 
-    target = inventory["targets"]["target"]
+    subparsers = parser.add_subparsers(
+        dest="action",
+        required=True
+    )
 
-    with SSHConnection(
-        hostname=target["hostname"],
-        username=target["username"],
-        port=target["port"],
-        timeout=target["timeout"]
-    ) as connection:
+    assess = subparsers.add_parser(
+        "assess",
+        help="Evaluate security controls"
+    )
 
-        print("[PASS] SSH connection established")
+    assess.add_argument(
+        "--target",
+        required=True
+    )
 
-        executor = RemoteExecutor(
-            connection,
-            timeout=target["command_timeout"]
-        )
+    assess.add_argument(
+        "--controls",
+        default="controls/system.yaml"
+    )
 
-        commands = [
-            "hostname",
-            "whoami",
-            "uname -r",
-            "sysctl -n kernel.randomize_va_space",
-            "sysctl -n net.ipv4.ip_forward",
-            "stat -c '%a %U %G' /etc/passwd",
-            "false"
-        ]
+    args = parser.parse_args()
 
-        for command in commands:
+    if args.action == "assess":
 
-            result = executor.execute(command)
+        try:
+            orchestrator = Orchestrator()
 
-            print("-" * 50)
-            print(f"Command: {result.command}")
-            print(f"STDOUT: {result.stdout}")
-            print(f"STDERR: {result.stderr}")
-            print(f"Exit code: {result.exit_code}")
-            print(f"Duration: {result.duration} s")
-            print(f"Success: {result.success}")
+            results = orchestrator.assess(
+                args.target,
+                args.controls
+            )
 
-    print("-" * 50)
-    print("SSH connection closed")
+            show_results(results)
+
+        except Exception as error:
+            console.print(
+                f"Assessment error: {error}",
+                markup=False
+            )
+            return 2
+
+        if any(r.status == "ERROR" for r in results):
+            return 2
+
+        if any(r.status == "FAIL" for r in results):
+            return 1
+
+        return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
 
