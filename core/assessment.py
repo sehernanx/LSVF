@@ -35,14 +35,111 @@ class AssessmentEngine:
         ) as file:
             data = yaml.safe_load(file)
 
-        controls = data["controls"]
+        if not isinstance(data, dict):
+            raise ValueError("Invalid YAML structure")
 
-        if not isinstance(controls, list):
+        controls = data.get("controls")
+
+        if not isinstance(controls, list) or not controls:
             raise ValueError(
-                "Invalid control catalog"
+                "Control catalog must be a non-empty list"
             )
 
+        required_fields = {
+            "id",
+            "name",
+            "category",
+            "severity",
+            "description",
+            "assessment"
+        }
+
+        supported_operators = {
+            "equals",
+            "not_equals",
+            "contains",
+            "not_contains",
+            "regex",
+            "greater_equal",
+            "less_equal"
+        }
+
+        supported_severities = {
+            "low",
+            "medium",
+            "high",
+            "critical"
+        }
+
+        control_ids = set()
+
+        for index, control in enumerate(controls):
+
+            if not isinstance(control, dict):
+                raise ValueError(
+                    f"Invalid control at index {index}"
+                )
+
+            missing = required_fields - control.keys()
+
+            if missing:
+                raise ValueError(
+                    f"Missing fields: {sorted(missing)}"
+                )
+
+            for field in required_fields - {"assessment"}:
+                value = control[field]
+
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(
+                        f"Invalid field: {field}"
+                    )
+
+            control_id = control["id"]
+
+            if control_id in control_ids:
+                raise ValueError(
+                    f"Duplicate control ID: {control_id}"
+                )
+
+            control_ids.add(control_id)
+
+            if control["severity"] not in supported_severities:
+                raise ValueError(
+                    f"Invalid severity: {control_id}"
+                )
+
+            assessment = control["assessment"]
+
+            if not isinstance(assessment, dict):
+                raise ValueError(
+                    f"Invalid assessment: {control_id}"
+                )
+
+            for field in ("command", "operator", "expected"):
+
+                if field not in assessment:
+                    raise ValueError(
+                        f"{control_id}: Missing {field}"
+                    )
+
+                if not isinstance(assessment[field], str):
+                    raise ValueError(
+                        f"{control_id}: Invalid {field}"
+                    )
+
+            if not assessment["command"].strip():
+                raise ValueError(
+                    f"{control_id}: Empty command"
+                )
+
+            if assessment["operator"] not in supported_operators:
+                raise ValueError(
+                    f"{control_id}: Unsupported operator"
+                )
+
         return controls
+
 
     @staticmethod
     def compare(actual, expected, operator):

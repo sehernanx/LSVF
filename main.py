@@ -1,4 +1,3 @@
-
 import argparse
 
 from rich.console import Console
@@ -64,6 +63,11 @@ def show_results(results):
         if evaluated else None
     )
 
+    coverage = (
+        evaluated / total * 100
+        if total else 0.0
+    )
+
     console.print(f"Total controls: {total}")
     console.print(f"[green]Passed: {passed}[/]")
     console.print(f"[red]Failed: {failed}[/]")
@@ -75,6 +79,10 @@ def show_results(results):
         console.print(
             f"Compliance: {compliance:.2f}%"
         )
+
+    console.print(
+    f"Assessment coverage: {coverage:.2f}%"
+    )
 
     for result in results:
         if result.status == "ERROR":

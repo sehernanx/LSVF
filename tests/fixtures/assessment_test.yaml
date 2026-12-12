@@ -1,0 +1,30 @@
+controls:
+  - id: TEST-001
+    name: Successful assessment
+    category: testing
+    severity: low
+    description: Validate PASS status.
+    assessment:
+      command: "printf '2'"
+      operator: equals
+      expected: "2"
+
+  - id: TEST-002
+    name: Non-compliant assessment
+    category: testing
+    severity: low
+    description: Validate FAIL status.
+    assessment:
+      command: "printf '0'"
+      operator: equals
+      expected: "2"
+
+  - id: TEST-003
+    name: Execution error
+    category: testing
+    severity: low
+    description: Validate ERROR status.
+    assessment:
+      command: "echo 'Simulated error' >&2; exit 1"
+      operator: equals
+      expected: "2"
