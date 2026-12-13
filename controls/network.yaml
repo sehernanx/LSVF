@@ -1,4 +1,34 @@
 controls:
+  - id: LSVF-011
+    name: Ensure UFW firewall is active
+    category: network
+    severity: high
+    description: Require an active UFW firewall.
+    assessment:
+      command: "sudo -n /usr/local/libexec/lsvf/check_firewall.sh"
+      operator: equals
+      expected: "ACTIVE"
+
+  - id: LSVF-012
+    name: Ensure Telnet is disabled
+    category: network
+    severity: high
+    description: Prevent legacy Telnet services and TCP port 23 listeners.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_telnet.sh"
+      operator: equals
+      expected: "COMPLIANT"
+
+  - id: LSVF-013
+    name: Ensure only authorized ports are listening
+    category: network
+    severity: high
+    description: Validate listening sockets against the laboratory network policy.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_listening_ports.sh"
+      operator: equals
+      expected: "COMPLIANT"
+
   - id: LSVF-018
     name: Ensure IP forwarding is disabled
     category: network

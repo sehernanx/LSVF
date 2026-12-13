@@ -1,4 +1,14 @@
 controls:
+  - id: LSVF-016
+    name: Ensure system time is synchronized
+    category: system
+    severity: medium
+    description: Verify system clock synchronization.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_time_sync.sh"
+      operator: equals
+      expected: "SYNCHRONIZED"
+
   - id: LSVF-017
     name: Ensure ASLR is enabled
     category: system
@@ -8,3 +18,23 @@ controls:
       command: "sysctl -n kernel.randomize_va_space"
       operator: equals
       expected: "2"
+
+  - id: LSVF-019
+    name: Ensure AppArmor is enabled
+    category: system
+    severity: high
+    description: Verify that AppArmor is enabled and active.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_apparmor.sh"
+      operator: equals
+      expected: "COMPLIANT"
+
+  - id: LSVF-020
+    name: Ensure no pending security updates
+    category: system
+    severity: high
+    description: Detect pending Ubuntu security updates using local APT metadata.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_security_updates.sh"
+      operator: equals
+      expected: "0"

@@ -1,0 +1,22 @@
+
+controls:
+  - id: LSVF-014
+    name: Ensure auditd is enabled and active
+    category: audit
+    severity: high
+    description: Require an operational Linux audit daemon.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_auditd.sh"
+      operator: equals
+      expected: "COMPLIANT"
+
+  - id: LSVF-015
+    name: Ensure persistent system logs
+    category: audit
+    severity: medium
+    description: Verify persistent systemd journal storage.
+    assessment:
+      command: "/usr/local/libexec/lsvf/check_journal_persistence.sh"
+      operator: equals
+      expected: "COMPLIANT"
+
