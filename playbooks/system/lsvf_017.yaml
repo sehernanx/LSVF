@@ -1,0 +1,43 @@
+---
+- name: LSVF-017 - Enable persistent ASLR
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Configure persistent ASLR
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-lsvf-aslr.conf
+        content: |
+          # Managed by LSVF
+          kernel.randomize_va_space = 2
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+
+    - name: Read current ASLR value
+      ansible.builtin.command:
+        cmd: sysctl -n kernel.randomize_va_space
+      register: aslr_current
+      changed_when: false
+      check_mode: false
+
+    - name: Apply ASLR configuration
+      ansible.builtin.command:
+        cmd: sysctl -w kernel.randomize_va_space=2
+      when: aslr_current.stdout != "2"
+
+    - name: Verify ASLR configuration
+      ansible.builtin.command:
+        cmd: sysctl -n kernel.randomize_va_space
+      register: aslr_result
+      changed_when: false
+      check_mode: false
+
+    - name: Validate remediation
+      ansible.builtin.assert:
+        that:
+          - aslr_result.stdout == "2"
+        success_msg: "LSVF-017 compliant"
+      when: not ansible_check_mode

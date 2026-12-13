@@ -1,0 +1,27 @@
+---
+- name: LSVF-008 - Secure group permissions
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Ensure group ownership and permissions
+      ansible.builtin.file:
+        path: /etc/group
+        owner: root
+        group: root
+        mode: '0644'
+        state: file
+
+    - name: Verify group permissions
+      ansible.builtin.stat:
+        path: /etc/group
+      register: group_stat
+
+    - name: Validate remediation
+      ansible.builtin.assert:
+        that:
+          - group_stat.stat.mode == "0644"
+          - group_stat.stat.pw_name == "root"
+          - group_stat.stat.gr_name == "root"
+        success_msg: "LSVF-008 compliant"

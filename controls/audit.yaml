@@ -19,4 +19,3 @@ controls:
       command: "/usr/local/libexec/lsvf/check_journal_persistence.sh"
       operator: equals
       expected: "COMPLIANT"
-

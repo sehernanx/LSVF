@@ -1,0 +1,10 @@
+all:
+  hosts:
+    target:
+      ansible_host: 192.168.56.20
+      ansible_user: lsvf
+      ansible_port: 22
+      ansible_connection: ssh
+      ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+      ansible_python_interpreter: /usr/bin/python3
+      ansible_become_method: sudo

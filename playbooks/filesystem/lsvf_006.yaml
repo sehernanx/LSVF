@@ -1,0 +1,27 @@
+---
+- name: LSVF-006 - Secure passwd permissions
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Ensure passwd ownership and permissions
+      ansible.builtin.file:
+        path: /etc/passwd
+        owner: root
+        group: root
+        mode: '0644'
+        state: file
+
+    - name: Verify passwd permissions
+      ansible.builtin.stat:
+        path: /etc/passwd
+      register: passwd_stat
+
+    - name: Validate remediation
+      ansible.builtin.assert:
+        that:
+          - passwd_stat.stat.mode == "0644"
+          - passwd_stat.stat.pw_name == "root"
+          - passwd_stat.stat.gr_name == "root"
+        success_msg: "LSVF-006 compliant"

@@ -1,0 +1,31 @@
+---
+- name: LSVF-005 - Configure password expiration
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Configure maximum password age
+      ansible.builtin.lineinfile:
+        path: /etc/login.defs
+        regexp: '^\s*PASS_MAX_DAYS\s+'
+        line: 'PASS_MAX_DAYS 365'
+        backup: true
+        state: present
+
+    - name: Read password expiration policy
+      ansible.builtin.command:
+        argv:
+          - awk
+          - '$1 == "PASS_MAX_DAYS" {value=$2; found=1} END {if (!found) exit 1; print value}'
+          - /etc/login.defs
+      register: password_age
+      changed_when: false
+      check_mode: false
+
+    - name: Validate remediation
+      ansible.builtin.assert:
+        that:
+          - password_age.stdout == "365"
+        success_msg: "LSVF-005 compliant"
+      when: not ansible_check_mode

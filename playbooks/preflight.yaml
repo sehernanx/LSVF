@@ -1,0 +1,47 @@
+---
+- name: LSVF remediation preflight
+  hosts: all
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Verify supported operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == "Ubuntu"
+          - ansible_facts['distribution_major_version'] == "26"
+        fail_msg: "Unsupported operating system"
+        success_msg: "Operating system validated"
+
+    - name: Verify administrative privileges
+      ansible.builtin.command: id -u
+      register: privilege_check
+      changed_when: false
+
+    - name: Validate root privileges
+      ansible.builtin.assert:
+        that:
+          - privilege_check.stdout == "0"
+
+    - name: Verify SSH service
+      ansible.builtin.command: systemctl is-active ssh
+      register: ssh_status
+      changed_when: false
+
+    - name: Validate SSH availability
+      ansible.builtin.assert:
+        that:
+          - ssh_status.stdout == "active"
+
+    - name: Check available disk space
+      ansible.builtin.command: df -Pk /
+      register: disk_space
+      changed_when: false
+
+    - name: Display available disk space
+      ansible.builtin.debug:
+        var: disk_space.stdout_lines
+
+    - name: Display preflight result
+      ansible.builtin.debug:
+        msg: "LSVF remediation preflight completed"
