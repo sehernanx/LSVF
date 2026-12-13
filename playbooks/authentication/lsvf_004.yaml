@@ -1,0 +1,97 @@
+---
+- name: LSVF-004 - Configure password quality policy
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Create protected backup directory
+      ansible.builtin.file:
+        path: /var/backups/lsvf
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Preserve original PAM configuration
+      ansible.builtin.copy:
+        src: /etc/pam.d/common-password
+        dest: /var/backups/lsvf/common-password.original
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0600'
+        force: false
+      when: not ansible_check_mode
+
+    - name: Ensure password quality package is installed
+      ansible.builtin.apt:
+        name: libpam-pwquality
+        state: present
+        update_cache: false
+
+    - name: Verify installed PAM profile
+      ansible.builtin.stat:
+        path: /usr/share/pam-configs/pwquality
+      register: pwquality_profile
+      when: not ansible_check_mode
+
+    - name: Validate PAM profile availability
+      ansible.builtin.assert:
+        that:
+          - pwquality_profile.stat.exists
+          - pwquality_profile.stat.isreg
+      when: not ansible_check_mode
+
+    - name: Configure password quality parameters
+      ansible.builtin.lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: '^\s*{{ item.key }}\s*='
+        line: '{{ item.key }} = {{ item.value }}'
+        state: present
+        backup: true
+      loop:
+        - { key: minlen, value: '14' }
+        - { key: dcredit, value: '0' }
+        - { key: ucredit, value: '0' }
+        - { key: lcredit, value: '0' }
+        - { key: ocredit, value: '0' }
+        - { key: enforcing, value: '1' }
+        - { key: difok, value: '4' }
+        - { key: dictcheck, value: '1' }
+      when: not ansible_check_mode
+
+    - name: Read current PAM configuration
+      ansible.builtin.slurp:
+        src: /etc/pam.d/common-password
+      register: pam_config
+      when: not ansible_check_mode
+
+    - name: Enable password quality PAM profile
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/pam-auth-update
+          - --enable
+          - pwquality
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      when:
+        - not ansible_check_mode
+        - >-
+          (pam_config.content | b64decode |
+          regex_search('(?m)^password\s+(required|requisite)\s+pam_pwquality\.so(?:\s|$)'))
+          is none
+
+    - name: Verify password quality compliance
+      ansible.builtin.command:
+        cmd: /usr/local/libexec/lsvf/check_password_quality.sh
+      register: pwquality_result
+      changed_when: false
+      check_mode: false
+
+    - name: Validate remediation
+      ansible.builtin.assert:
+        that:
+          - pwquality_result.stdout == "COMPLIANT"
+        success_msg: "LSVF-004 compliant"
+      when: not ansible_check_mode

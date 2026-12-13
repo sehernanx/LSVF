@@ -1,0 +1,33 @@
+---
+- name: LSVF-014 - Install and enable auditd
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Ensure auditd package is installed
+      ansible.builtin.apt:
+        name: auditd
+        state: present
+        update_cache: false
+
+    - name: Ensure auditd is enabled and running
+      ansible.builtin.systemd_service:
+        name: auditd.service
+        enabled: true
+        state: started
+      when: not ansible_check_mode
+
+    - name: Verify auditd compliance
+      ansible.builtin.command:
+        cmd: /usr/local/libexec/lsvf/check_auditd.sh
+      register: auditd_result
+      changed_when: false
+      check_mode: false
+
+    - name: Validate remediation
+      ansible.builtin.assert:
+        that:
+          - auditd_result.stdout == "COMPLIANT"
+        success_msg: "LSVF-014 compliant"
+      when: not ansible_check_mode
