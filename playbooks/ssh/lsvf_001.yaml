@@ -1,0 +1,132 @@
+---
+- name: LSVF-001 - Disable SSH root login
+  hosts: all
+  gather_facts: false
+  become: true
+
+  vars:
+    ssh_config_file: /etc/ssh/sshd_config.d/00-lsvf-001.conf
+
+  tasks:
+    - name: Validate original SSH configuration
+      ansible.builtin.command:
+        cmd: /usr/sbin/sshd -t
+      changed_when: false
+      check_mode: false
+
+    - name: Check existing LSVF configuration
+      ansible.builtin.stat:
+        path: "{{ ssh_config_file }}"
+      register: original_file
+
+    - name: Preserve existing LSVF configuration
+      ansible.builtin.slurp:
+        src: "{{ ssh_config_file }}"
+      register: original_content
+      when: original_file.stat.exists
+
+    - name: Apply SSH security configuration
+      block:
+        - name: Disable SSH root login
+          ansible.builtin.copy:
+            dest: "{{ ssh_config_file }}"
+            content: |
+              # Managed by LSVF
+              PermitRootLogin no
+            owner: root
+            group: root
+            mode: '0600'
+            backup: true
+          register: ssh_config
+
+        - name: Validate SSH configuration syntax
+          ansible.builtin.command:
+            cmd: /usr/sbin/sshd -t
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Read effective SSH configuration
+          ansible.builtin.command:
+            cmd: /usr/sbin/sshd -T
+          register: ssh_effective
+          changed_when: false
+          check_mode: false
+
+        - name: Validate root login policy
+          ansible.builtin.assert:
+            that:
+              - "'permitrootlogin no' in ssh_effective.stdout_lines"
+            success_msg: "LSVF-001 compliant"
+          when: not ansible_check_mode
+
+        - name: Reload SSH service
+          ansible.builtin.systemd_service:
+            name: ssh.service
+            state: reloaded
+          when:
+            - not ansible_check_mode
+            - ssh_config.changed
+
+        - name: Verify independent SSH connection
+          ansible.builtin.command:
+            argv:
+              - ssh
+              - -o
+              - BatchMode=yes
+              - -o
+              - ConnectTimeout=10
+              - -o
+              - PreferredAuthentications=publickey
+              - -o
+              - ControlMaster=no
+              - -o
+              - ControlPath=none
+              - target
+              - hostname
+          delegate_to: localhost
+          become: false
+          register: ssh_probe
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Validate remote host identity
+          ansible.builtin.assert:
+            that:
+              - ssh_probe.stdout == "target"
+          when: not ansible_check_mode
+
+      rescue:
+        - name: Restore previous LSVF configuration
+          ansible.builtin.copy:
+            dest: "{{ ssh_config_file }}"
+            content: "{{ original_content.content | b64decode }}"
+            owner: "{{ original_file.stat.pw_name }}"
+            group: "{{ original_file.stat.gr_name }}"
+            mode: "{{ original_file.stat.mode }}"
+          when:
+            - not ansible_check_mode
+            - original_file.stat.exists
+
+        - name: Remove newly created LSVF configuration
+          ansible.builtin.file:
+            path: "{{ ssh_config_file }}"
+            state: absent
+          when:
+            - not ansible_check_mode
+            - not original_file.stat.exists
+
+        - name: Validate restored SSH configuration
+          ansible.builtin.command:
+            cmd: /usr/sbin/sshd -t
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Reload restored SSH configuration
+          ansible.builtin.systemd_service:
+            name: ssh.service
+            state: reloaded
+          when: not ansible_check_mode
+
+        - name: Report remediation failure
+          ansible.builtin.fail:
+            msg: "LSVF-001 failed. Rollback attempted."
