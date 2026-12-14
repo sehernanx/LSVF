@@ -1,0 +1,248 @@
+---
+- name: LSVF-011 - Configure and enable UFW firewall
+  hosts: all
+  gather_facts: false
+  become: true
+
+  environment:
+    LC_ALL: C
+
+  vars:
+    controller_ip: "192.168.56.10"
+    target_ip: "192.168.56.20"
+    management_interface: "enp0s8"
+    ssh_port: "22"
+
+  tasks:
+    - name: Verify independent SSH connection before remediation
+      ansible.builtin.command:
+        argv:
+          - ssh
+          - -o
+          - BatchMode=yes
+          - -o
+          - ConnectTimeout=10
+          - -o
+          - PreferredAuthentications=publickey
+          - -o
+          - ControlMaster=no
+          - -o
+          - ControlPath=none
+          - target
+          - hostname
+      delegate_to: localhost
+      become: false
+      register: ssh_preflight
+      changed_when: false
+      check_mode: false
+      failed_when: >
+        ssh_preflight.rc != 0 or
+        ssh_preflight.stdout != "target"
+
+    - name: Ensure UFW package is installed
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+        update_cache: false
+
+    - name: Check UFW executable
+      ansible.builtin.stat:
+        path: /usr/sbin/ufw
+      register: ufw_binary
+
+    - name: Display planned firewall policy
+      ansible.builtin.debug:
+        msg:
+          - "Default incoming policy: deny"
+          - "Default outgoing policy: allow"
+          - "Default routed policy: deny"
+          - "Allow SSH from {{ controller_ip }}"
+          - "Management interface: {{ management_interface }}"
+          - "SSH destination: {{ target_ip }}:{{ ssh_port }}"
+
+    - name: Configure firewall
+      when:
+        - not ansible_check_mode
+        - ufw_binary.stat.exists
+
+      block:
+        - name: Read original firewall status
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw status verbose
+          register: ufw_original
+          changed_when: false
+
+        - name: Read IPv6 firewall configuration
+          ansible.builtin.command:
+            cmd: grep '^IPV6=yes$' /etc/default/ufw
+          register: ufw_ipv6
+          changed_when: false
+
+        - name: Ensure IPv6 protection is configured
+          ansible.builtin.assert:
+            that:
+              - ufw_ipv6.rc == 0
+
+        - name: Allow authorized SSH connection
+          ansible.builtin.command:
+            argv:
+              - /usr/sbin/ufw
+              - allow
+              - in
+              - "on"
+              - "{{ management_interface }}"
+              - from
+              - "{{ controller_ip }}"
+              - to
+              - "{{ target_ip }}"
+              - port
+              - "{{ ssh_port }}"
+              - proto
+              - tcp
+          register: ufw_ssh_rule
+          changed_when: >
+            'Skipping adding existing rule'
+            not in ufw_ssh_rule.stdout
+
+        - name: Read default firewall policies
+          ansible.builtin.slurp:
+            src: /etc/default/ufw
+          register: ufw_defaults
+
+        - name: Configure default incoming policy
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw default deny incoming
+          when: >
+            'DEFAULT_INPUT_POLICY="DROP"'
+            not in (ufw_defaults.content | b64decode)
+
+        - name: Configure default outgoing policy
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw default allow outgoing
+          when: >
+            'DEFAULT_OUTPUT_POLICY="ACCEPT"'
+            not in (ufw_defaults.content | b64decode)
+
+        - name: Configure default routed policy
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw default deny routed
+          when: >
+            'DEFAULT_FORWARD_POLICY="DROP"'
+            not in (ufw_defaults.content | b64decode)
+
+        - name: Enable UFW firewall
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw --force enable
+          when: "'Status: inactive' in ufw_original.stdout"
+
+        - name: Ensure UFW service is enabled
+          ansible.builtin.systemd_service:
+            name: ufw.service
+            enabled: true
+
+        - name: Verify firewall compliance
+          ansible.builtin.command:
+            cmd: /usr/local/libexec/lsvf/check_firewall.sh
+          register: ufw_result
+          changed_when: false
+
+        - name: Validate firewall activation
+          ansible.builtin.assert:
+            that:
+              - ufw_result.stdout == "ACTIVE"
+            success_msg: "LSVF-011 compliant"
+
+        - name: Read final firewall policy
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw status verbose
+          register: ufw_final
+          changed_when: false
+
+        - name: Display firewall status before validation
+          ansible.builtin.debug:
+            var: ufw_final.stdout_lines
+
+        - name: Read final persistent firewall policies
+          ansible.builtin.slurp:
+            src: /etc/default/ufw
+          register: ufw_final_defaults
+
+        - name: Read IPv4 forwarding status
+          ansible.builtin.command:
+            cmd: sysctl -n net.ipv4.ip_forward
+          register: ipv4_forwarding
+          changed_when: false
+
+        - name: Read IPv6 forwarding status
+          ansible.builtin.command:
+            cmd: sysctl -n net.ipv6.conf.all.forwarding
+          register: ipv6_forwarding
+          changed_when: false
+
+        - name: Validate default firewall policies
+          ansible.builtin.assert:
+            that:
+              - "'Status: active' in ufw_final.stdout"
+              - "'deny (incoming)' in ufw_final.stdout"
+              - "'allow (outgoing)' in ufw_final.stdout"
+              - >
+                'deny (routed)' in ufw_final.stdout or
+                ('disabled (routed)' in ufw_final.stdout
+                and ipv4_forwarding.stdout == '0'
+                and ipv6_forwarding.stdout == '0')
+              - >
+                'DEFAULT_INPUT_POLICY="DROP"'
+                in (ufw_final_defaults.content | b64decode)
+              - >
+                'DEFAULT_OUTPUT_POLICY="ACCEPT"'
+                in (ufw_final_defaults.content | b64decode)
+              - >
+                'DEFAULT_FORWARD_POLICY="DROP"'
+                in (ufw_final_defaults.content | b64decode)
+              - >
+                'IPV6=yes'
+                in (ufw_final_defaults.content | b64decode)
+            success_msg: "Default firewall policies validated"
+
+        - name: Verify independent SSH connection after activation
+          ansible.builtin.command:
+            argv:
+              - ssh
+              - -o
+              - BatchMode=yes
+              - -o
+              - ConnectTimeout=10
+              - -o
+              - PreferredAuthentications=publickey
+              - -o
+              - ControlMaster=no
+              - -o
+              - ControlPath=none
+              - target
+              - hostname
+          delegate_to: localhost
+          become: false
+          register: ssh_probe
+          changed_when: false
+          failed_when: >
+            ssh_probe.rc != 0 or
+            ssh_probe.stdout != "target"
+
+        - name: Display final firewall configuration
+          ansible.builtin.debug:
+            var: ufw_final.stdout_lines
+
+      rescue:
+        - name: Disable firewall if originally inactive
+          ansible.builtin.command:
+            cmd: /usr/sbin/ufw --force disable
+          when:
+            - ufw_original is defined
+            - ufw_original.stdout is defined
+            - "'Status: inactive' in ufw_original.stdout"
+
+        - name: Report firewall remediation failure
+          ansible.builtin.fail:
+            msg: >
+              LSVF-011 failed.
+              Review firewall configuration and connectivity.
