@@ -178,6 +178,13 @@ def main():
             )
             return 2
 
+        if not results:
+            console.print(
+                "Assessment error: No controls evaluated",
+                markup=False,
+            )
+            return 2
+
         if any(r.status == "ERROR" for r in results):
             return 2
 

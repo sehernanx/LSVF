@@ -10,3 +10,9 @@ logs/
 reports/
 evidence/
 config/secrets.yaml
+
+# Code coverage
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
