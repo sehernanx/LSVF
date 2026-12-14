@@ -1,0 +1,165 @@
+{% macro metric(label, value) %}
+<div class="metric">
+    <div class="metric-label">{{ label }}</div>
+    <div class="metric-value">{{ value }}</div>
+</div>
+{% endmacro %}
+
+
+{% macro assessment_metrics(summary) %}
+<div class="metrics">
+
+    {{ metric(
+        "Compliance",
+        summary.compliance | percentage
+    ) }}
+
+    {{ metric(
+        "Assessment coverage",
+        summary.assessment_coverage | percentage
+    ) }}
+
+    {{ metric("Total controls", summary.total_controls) }}
+
+    {{ metric("Passed", summary.passed) }}
+
+    {{ metric("Failed", summary.failed) }}
+
+    {{ metric("Errors", summary.errors) }}
+
+</div>
+{% endmacro %}
+
+
+{% macro status(value) %}
+<span class="status status-{{ value }}">
+    {{ value }}
+</span>
+{% endmacro %}
+
+
+{% macro group_table(groups) %}
+<div class="table-wrapper">
+<table>
+    <thead>
+        <tr>
+            <th>Group</th>
+            <th>Total</th>
+            <th>Passed</th>
+            <th>Failed</th>
+            <th>Errors</th>
+            <th>Compliance</th>
+            <th>Coverage</th>
+        </tr>
+    </thead>
+
+    <tbody>
+    {% for name, metrics in groups.items() %}
+        <tr>
+            <td>{{ name | title }}</td>
+            <td>{{ metrics.total_controls }}</td>
+            <td>{{ metrics.passed }}</td>
+            <td>{{ metrics.failed }}</td>
+            <td>{{ metrics.errors }}</td>
+            <td>{{ metrics.compliance | percentage }}</td>
+            <td>
+                {{ metrics.assessment_coverage | percentage }}
+            </td>
+        </tr>
+    {% else %}
+        <tr>
+            <td colspan="7">No data available.</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endmacro %}
+
+
+{% macro compliance_bars(groups) %}
+
+{% for name, metrics in groups.items() %}
+
+<div class="bar-label">
+    <span>{{ name | title }}</span>
+
+    <span>
+        {{ metrics.passed }}/{{ metrics.total_controls }}
+        passed —
+        {{ metrics.compliance | percentage }}
+        compliance
+    </span>
+</div>
+
+<div class="bar-track">
+    <div class="bar-fill"
+         style="width: {{ metrics.passed / metrics.total_controls * 100 if metrics.total_controls else 0 }}%">
+    </div>
+</div>
+
+{% else %}
+<p>No data available.</p>
+{% endfor %}
+
+<p class="muted">
+    Bars represent passed controls as a proportion
+    of all controls in each group.
+</p>
+
+{% endmacro %}
+
+
+{% macro controls_table(controls) %}
+<div class="table-wrapper">
+<table>
+    <thead>
+        <tr>
+            <th>Control ID</th>
+            <th>Security control</th>
+            <th>Category</th>
+            <th>Severity</th>
+            <th>Expected</th>
+            <th>Actual</th>
+            <th>Duration</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+
+    <tbody>
+    {% for control in controls %}
+        <tr>
+            <td>{{ control.control_id }}</td>
+
+            <td>
+                {{ control.name }}
+
+                <details>
+                    <summary>Technical details</summary>
+
+                    <strong>Assessment command</strong>
+                    <pre>{{ control.command }}</pre>
+
+                    {% if control.error %}
+                        <strong>Error</strong>
+                        <pre>{{ control.error }}</pre>
+                    {% endif %}
+                </details>
+            </td>
+
+            <td>{{ control.category }}</td>
+            <td>{{ control.severity }}</td>
+            <td>{{ control.expected }}</td>
+            <td>{{ control.actual }}</td>
+            <td>{{ "%.4f" | format(control.duration) }} s</td>
+            <td>{{ status(control.status) }}</td>
+        </tr>
+    {% else %}
+        <tr>
+            <td colspan="8">No controls evaluated.</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endmacro %}

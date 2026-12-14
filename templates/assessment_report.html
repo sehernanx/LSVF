@@ -1,0 +1,63 @@
+{% extends "base_report.html" %}
+
+{% import "report_macros.html" as ui %}
+
+{% block title %}
+LSVF — Security Assessment Report
+{% endblock %}
+
+{% block heading %}
+Security Assessment Report
+{% endblock %}
+
+{% block content %}
+
+{{ ui.assessment_metrics(report.summary) }}
+
+{% if report.summary.errors or not report.summary.total_controls %}
+<div class="notice">
+    Assessment incomplete. Review evaluation errors
+    before interpreting compliance results.
+</div>
+{% endif %}
+
+<section>
+    <h2>Compliance by security domain</h2>
+
+    {{ ui.compliance_bars(report.categories) }}
+
+    {{ ui.group_table(report.categories) }}
+</section>
+
+<section>
+    <h2>Results by severity</h2>
+
+    {{ ui.group_table(report.severity) }}
+</section>
+
+<section>
+    <h2>Control assessment details</h2>
+
+    {{ ui.controls_table(report.controls) }}
+</section>
+
+<section>
+    <h2>Metric definitions</h2>
+
+    <p>
+        <strong>Compliance:</strong>
+        Passed / (Passed + Failed) × 100.
+    </p>
+
+    <p>
+        <strong>Assessment coverage:</strong>
+        (Passed + Failed) / Total controls × 100.
+    </p>
+
+    <p>
+        N/A indicates that a metric cannot be calculated
+        from the available data.
+    </p>
+</section>
+
+{% endblock %}

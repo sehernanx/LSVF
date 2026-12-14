@@ -147,6 +147,21 @@ def run_remediation(args):
 
         show_summary(summary)
 
+        report_format = getattr(args, "report", "none")
+
+        if report_format != "none":
+            from core.reporting_cli import (
+                generate_remediation_reports,
+                show_report_paths,
+            )
+
+            paths = generate_remediation_reports(
+                summary,
+                report_format,
+            )
+
+            show_report_paths(console, paths)
+
     except KeyboardInterrupt:
         console.print("\nOperation interrupted.")
         return 130

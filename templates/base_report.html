@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+
+    <title>{% block title %}LSVF Report{% endblock %}</title>
+
+    <style>
+        {% include "report.css" %}
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <div class="eyebrow">
+            LINUX SECURITY VALIDATION FRAMEWORK
+        </div>
+
+        <h1>{% block heading %}Security Report{% endblock %}</h1>
+
+        <p>
+            Target: {{ report.target.name }}
+            | {{ report.target.hostname }}:{{ report.target.port }}
+        </p>
+
+        <p>{{ report.target.description }}</p>
+
+        <p>
+            Framework v{{ report.framework_version }}
+            | Schema v{{ report.schema_version }}
+        </p>
+
+        <p>Generated: {{ report.generated_at }}</p>
+    </header>
+
+    {% block content %}{% endblock %}
+
+    <footer>
+        <p>Linux Security Validation Framework</p>
+        <p>Report ID: {{ report.report_id }}</p>
+        <p>Internal security evidence — Handle with care</p>
+        <p>
+            Compliance applies exclusively to the
+            evaluated security controls.
+        </p>
+    </footer>
+
+</div>
+</body>
+</html>

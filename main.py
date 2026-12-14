@@ -4,6 +4,8 @@ from rich.console import Console
 from rich.table import Table
 
 from core.orchestrator import Orchestrator
+from core.reporting_cli import add_report_arguments
+
 
 
 console = Console()
@@ -152,6 +154,9 @@ def main():
         help="Authorize remediation changes",
     )
 
+    add_report_arguments(assess)
+    add_report_arguments(remediate)
+
     args = parser.parse_args()
 
     if args.action == "remediate":
@@ -170,6 +175,20 @@ def main():
             )
 
             show_results(results)
+
+            if results and args.report != "none":
+                from core.reporting_cli import (
+                    generate_assessment_reports,
+                    show_report_paths,
+                )
+
+                paths = generate_assessment_reports(
+                    args.target,
+                    results,
+                    args.report,
+                )
+
+                show_report_paths(console, paths)
 
         except Exception as error:
             console.print(

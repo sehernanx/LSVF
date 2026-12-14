@@ -1,0 +1,408 @@
+{% extends "base_report.html" %}
+
+{% import "report_macros.html" as ui %}
+
+{% block title %}
+LSVF — Security Remediation Report
+{% endblock %}
+
+{% block heading %}
+Security Remediation Report
+{% endblock %}
+
+{% block content %}
+
+<div class="metrics">
+
+    {{ ui.metric("Execution mode", report.mode) }}
+
+    {{ ui.metric(
+        "Initial compliance",
+        report.before.summary.compliance | percentage
+    ) }}
+
+    {{ ui.metric(
+        "Final compliance",
+        report.after.summary.compliance | percentage
+    ) }}
+
+    <div class="metric">
+        <div class="metric-label">
+            Compliance delta
+        </div>
+
+        {% set delta = report.compliance_delta %}
+
+        <div class="metric-value
+            {% if delta is none %}neutral
+            {% elif delta > 0 %}positive
+            {% elif delta < 0 %}negative
+            {% else %}neutral{% endif %}">
+
+            {% if delta is none %}
+                N/A
+            {% else %}
+                {{ "%+.2f" | format(delta) }} pp
+            {% endif %}
+
+        </div>
+    </div>
+
+    {{ ui.metric("Attempted", report.attempted) }}
+
+    {{ ui.metric("Remediated", report.remediated) }}
+
+    {{ ui.metric(
+        "Effectiveness",
+        report.effectiveness | percentage
+    ) }}
+
+    {{ ui.metric(
+        "Execution status",
+        "ABORTED" if report.aborted else "COMPLETED"
+    ) }}
+
+</div>
+
+{% if report.aborted %}
+<div class="notice">
+    <strong>Operation aborted.</strong>
+    <p>{{ report.error }}</p>
+</div>
+{% endif %}
+
+{% if report.mode == "CHECK" %}
+<div class="notice">
+    CHECK mode: remediation simulation.
+    No remediation changes were authorized.
+    Observed state transitions do not establish
+    remediation effectiveness.
+</div>
+{% endif %}
+
+{% if report.before.summary.errors
+   or report.after.summary.errors
+   or not report.before.summary.total_controls
+   or not report.after.summary.total_controls %}
+<div class="notice">
+    Assessment incomplete. Compliance comparisons
+    must be interpreted with caution.
+</div>
+{% endif %}
+
+<section>
+    <h2>Before and after remediation</h2>
+
+    <div class="comparison-grid">
+
+        <div>
+            <h3>Initial assessment</h3>
+
+            {{ ui.assessment_metrics(
+                report.before.summary
+            ) }}
+        </div>
+
+        <div>
+            <h3>Final assessment</h3>
+
+            {{ ui.assessment_metrics(
+                report.after.summary
+            ) }}
+        </div>
+
+    </div>
+</section>
+
+<section>
+    <h2>Compliance by security domain</h2>
+
+    <div class="legend">
+
+        <div class="legend-item">
+            <span class="legend-color bar-before"></span>
+            Before
+        </div>
+
+        <div class="legend-item">
+            <span class="legend-color bar-after"></span>
+            After
+        </div>
+
+    </div>
+
+    {% set categories = (
+        report.before.categories.keys() | list
+        + report.after.categories.keys() | list
+    ) | unique | sort %}
+
+    {% for category in categories %}
+
+        {% set before = report.before.categories.get(category) %}
+        {% set after = report.after.categories.get(category) %}
+
+        {% set b = before.compliance if before else none %}
+        {% set a = after.compliance if after else none %}
+
+        <div class="comparison-group">
+
+            <strong>{{ category | title }}</strong>
+
+            <div class="bar-label">
+                <span>Before</span>
+                <span>{{ b | percentage }}</span>
+            </div>
+
+            <div class="bar-track">
+                <div class="bar-fill bar-before"
+                     style="width: {{ b if b is not none else 0 }}%">
+                </div>
+            </div>
+
+            <div class="bar-label">
+                <span>After</span>
+                <span>{{ a | percentage }}</span>
+            </div>
+
+            <div class="bar-track">
+                <div class="bar-fill bar-after"
+                     style="width: {{ a if a is not none else 0 }}%">
+                </div>
+            </div>
+
+        </div>
+
+    {% else %}
+        <p>No category data available.</p>
+    {% endfor %}
+
+    <p class="muted">
+        Bars represent compliance among successfully
+        evaluated controls. N/A is not equivalent to 0%.
+        Review assessment coverage alongside compliance.
+    </p>
+
+</section>
+
+<section>
+    <h2>Results by severity</h2>
+
+    <h3>Before</h3>
+    {{ ui.group_table(report.before.severity) }}
+
+    <h3>After</h3>
+    {{ ui.group_table(report.after.severity) }}
+</section>
+
+<section>
+    <h2>Control transition summary</h2>
+
+    <div class="metrics">
+
+        {% for classification in [
+            "IMPROVED",
+            "REGRESSION",
+            "STABLE_COMPLIANT",
+            "STABLE_NON_COMPLIANT",
+            "EVALUATION_ERROR",
+            "INCOMPLETE"
+        ] %}
+
+            {{ ui.metric(
+                classification | replace("_", " ") | title,
+                report.transitions
+                | selectattr(
+                    "classification",
+                    "equalto",
+                    classification
+                )
+                | list
+                | length
+            ) }}
+
+        {% endfor %}
+
+    </div>
+
+    <div class="table-wrapper">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Control ID</th>
+                <th>Security control</th>
+                <th>Severity</th>
+                <th>Before value</th>
+                <th>After value</th>
+                <th>Before status</th>
+                <th>After status</th>
+                <th>Transition</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for control in report.transitions %}
+            <tr>
+                <td>{{ control.control_id }}</td>
+                <td>{{ control.name }}</td>
+                <td>{{ control.severity }}</td>
+                <td>{{ control.before_actual }}</td>
+                <td>{{ control.after_actual }}</td>
+                <td>{{ ui.status(control.before_status) }}</td>
+                <td>{{ ui.status(control.after_status) }}</td>
+                <td>{{ ui.status(control.classification) }}</td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="8">
+                    No control transitions available.
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+
+    </table>
+    </div>
+
+</section>
+
+<section>
+    <h2>Remediation execution details</h2>
+
+    {% if not report.outcomes %}
+
+        <p>No remediation executions recorded.</p>
+
+        {% if not report.aborted
+           and report.before.summary.total_controls
+           and not report.before.summary.failed
+           and not report.before.summary.errors %}
+
+            <p>
+                All initially evaluated controls were compliant.
+            </p>
+
+        {% endif %}
+
+    {% else %}
+
+    <div class="table-wrapper">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Control ID</th>
+                <th>Risk</th>
+                <th>Before</th>
+                <th>After</th>
+                <th>Duration</th>
+                <th>Exit code</th>
+                <th>Result</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+        {% for outcome in report.outcomes %}
+
+            <tr>
+                <td>
+                    {{ outcome.control_id }}
+
+                    {% if outcome.execution or outcome.error %}
+
+                    <details>
+                        <summary>Technical details</summary>
+
+                        {% if outcome.execution %}
+                            <strong>Playbook</strong>
+                            <pre>{{ outcome.execution.playbook }}</pre>
+                        {% endif %}
+
+                        {% if outcome.error %}
+                            <strong>Error</strong>
+                            <pre>{{ outcome.error }}</pre>
+                        {% endif %}
+
+                    </details>
+
+                    {% endif %}
+                </td>
+
+                <td>{{ outcome.risk }}</td>
+                <td>{{ ui.status(outcome.before_status) }}</td>
+                <td>{{ ui.status(outcome.after_status) }}</td>
+
+                <td>
+                    {% if outcome.execution %}
+                        {{ "%.4f" | format(
+                            outcome.execution.duration
+                        ) }} s
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if outcome.execution %}
+                        {{ outcome.execution.exit_code }}
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+
+                <td>{{ ui.status(outcome.status) }}</td>
+            </tr>
+
+        {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+
+    {% endif %}
+
+</section>
+
+<section>
+    <h2>Final security assessment</h2>
+
+    {{ ui.controls_table(report.after.controls) }}
+</section>
+
+<section>
+    <h2>Metric definitions</h2>
+
+    <p>
+        <strong>Compliance:</strong>
+        Passed / (Passed + Failed) × 100.
+    </p>
+
+    <p>
+        <strong>Assessment coverage:</strong>
+        (Passed + Failed) / Total controls × 100.
+    </p>
+
+    <p>
+        <strong>Compliance delta:</strong>
+        Final compliance minus initial compliance,
+        expressed in percentage points.
+    </p>
+
+    <p>
+        <strong>Effectiveness:</strong>
+        Successfully remediated controls divided
+        by attempted remediations × 100.
+        Applicable only to APPLY mode.
+    </p>
+
+    <p>
+        <strong>Control transitions:</strong>
+        Observed changes between assessments.
+        These do not independently establish causation.
+    </p>
+
+</section>
+
+{% endblock %}
