@@ -119,7 +119,45 @@ def main():
         help="YAML catalog file or directory"
     )
 
+    remediate = subparsers.add_parser(
+        "remediate",
+        help="Remediate security controls",
+    )
+
+    remediate.add_argument(
+        "--target",
+        required=True,
+        help="Authorized target",
+    )
+
+    remediate.add_argument(
+        "--control",
+        action="append",
+        help="Select a specific control (repeatable)",
+    )
+
+    mode = remediate.add_mutually_exclusive_group(
+        required=True,
+    )
+
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help="Simulate remediation",
+    )
+
+    mode.add_argument(
+        "--apply",
+        action="store_true",
+        help="Authorize remediation changes",
+    )
+
     args = parser.parse_args()
+
+    if args.action == "remediate":
+        from core.remediation_cli import run_remediation
+
+        return run_remediation(args)
 
     if args.action == "assess":
 

@@ -1,0 +1,50 @@
+remediations:
+  LSVF-001:
+    playbook: playbooks/ssh/lsvf_001.yaml
+    risk: high
+    description: Disable SSH root login
+
+  LSVF-002:
+    playbook: playbooks/ssh/lsvf_002.yaml
+    risk: high
+    description: Disable SSH password authentication
+
+  LSVF-003:
+    playbook: playbooks/ssh/lsvf_003.yaml
+    risk: medium
+    description: Limit SSH authentication attempts
+
+  LSVF-004:
+    playbook: playbooks/authentication/lsvf_004.yaml
+    risk: medium
+    description: Configure password quality policy
+
+  LSVF-005:
+    playbook: playbooks/authentication/lsvf_005.yaml
+    risk: low
+    description: Configure default password expiration
+
+  LSVF-006:
+    playbook: playbooks/filesystem/lsvf_006.yaml
+    risk: low
+    description: Secure passwd file permissions
+
+  LSVF-008:
+    playbook: playbooks/filesystem/lsvf_008.yaml
+    risk: low
+    description: Secure group file permissions
+
+  LSVF-011:
+    playbook: playbooks/network/lsvf_011.yaml
+    risk: high
+    description: Configure and enable UFW firewall
+
+  LSVF-014:
+    playbook: playbooks/audit/lsvf_014.yaml
+    risk: medium
+    description: Install and enable auditd
+
+  LSVF-017:
+    playbook: playbooks/system/lsvf_017.yaml
+    risk: low
+    description: Configure persistent ASLR
